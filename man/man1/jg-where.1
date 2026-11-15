@@ -1,0 +1,182 @@
+.Dd November 15, 2026
+.Dt JG-WHERE 1
+.Os
+.Sh NAME
+.Nm jg-where
+.Nd display the locations of installed NPM modules
+.
+.\"=============================================================================
+.Sh SYNOPSIS
+.Nm
+.Op Fl qs
+.Op Fl d Ar dir
+.Ar \.\.\.module-names
+.
+.\"=============================================================================
+.Sh DESCRIPTION
+.de QQ
+.	ie t .Ql \\$*
+.	el   .Dq \\$*
+..
+.ad l
+.Nm
+prints the absolute paths of one or more named NPM modules,
+located using Node.js's
+.QQ Sy require.resolve()
+function.
+Each module is searched for locally relative to the current working directory
+.Pq or the value of the Fl -dir No option if present ,
+then searched for in NPM's global installation directory
+.Pq see Xr npm-root 1 .
+In the event that one or more modules could not be found,
+.Nm
+returns with an error code.
+.Pp
+A shortcut of this subcommand exists in the form of a switch to the
+.Xr jg 1
+wrapper:
+calling
+.Ql Nm jg Fl w Ar module
+resolves
+.Ar module Ap s
+location,
+though it lacks facilities for specifying a different search directory,
+or formatting the locations as shell variables.
+.
+.\"=============================================================================
+.Sh OPTIONS
+.Bl -tag -width 6n
+.It Fl d , -dir Ar path
+Directory from which local searches are conducted.
+Defaults to the CWD.
+.It Fl q , -quiet
+Don't display any feedback; instead,
+set an error code if one of the named modules could not be found.
+.It Fl s , -shell
+Print results as a sequence of POSIX shell variable assignments,
+suitable for evaluation by
+.Xr eval 1 .
+Variable names are derived from the lowercased module's name,
+with non-alphanumeric characters stripped and leading digits prefixed by
+.Dq _ .
+Values are single-quoted,
+and terminated by newlines.
+.It Ar module-names
+One or more NPM packages to resolve the paths of,
+specified in the manner of Node's
+.QQ Sy require()
+function.
+If the package is scoped to an organisation on NPM
+.Po e.g,
+.QQ Sy @alhadis/eslint-config
+.Pc ,
+then the owner scope must be included as well.
+.El
+.
+.\"=============================================================================
+.Sh EXIT STATUS
+.Nm
+returns an exit code of 0 if all named modules were successfully located,
+and an error code of 1 if one or more could not be found.
+.
+.\"=============================================================================
+.Sh EXAMPLES
+Consider the following directory structure,
+representing a project named
+.Dq Utils
+in a user's
+.Pa ~/Labs
+path:
+.ds utils /Users/Alhadis/Labs/Utils
+.ds npm   /usr/local/lib/node_modules
+.Bd -literal -offset 4n
+\*[utils]
+\*[utils]/node_modules
+\*[utils]/node_modules/mocha
+\*[utils]/node_modules/chai
+.Ed
+.Pp
+Assuming the current working directory is set to
+.Pa \*[utils] ,
+and NPM's global installation directory is
+.Pa \*[npm] ,
+then the command
+.Ql Nm jg Cm where Ar mocha chai eslint
+will display:
+.Bd -literal -offset 4n
+\*[utils]/node_modules/mocha
+\*[utils]/node_modules/chai
+\*[npm]/eslint
+.Ed
+.Pp
+If the
+.Fl -shell
+switch is passed,
+then the above output becomes:
+.Bd -literal -offset 4n
+.Sm off
+.Va mocha  No = Eo \(aq Li \*[utils]/node_modules/mocha Ec \(aq
+.br
+.Va chai   No = Eo \(aq Li \*[utils]/node_modules/chai Ec \(aq
+.br
+.Va eslint No = Eo \(aq Li \*[npm]/eslint Ec \(aq
+.br
+.Sm on
+.Ed
+.
+.\"=============================================================================
+.Sh SEE ALSO
+.Xr jg-path 1 ,
+.Xr locate 1 ,
+.Xr mdfind 1 ,
+.Xr npm-prefix 1 ,
+.Xr npm-root 1 ,
+.Xr npx 1 ,
+.Xr which 1 ,
+.Xr jg-where 3
+.Pp
+Node.js\(cqs documentation on its
+.Sy require()
+resolution algorithm:
+.Lk \fIhttps://nodejs.org/api/modules.html#loading-from-node_modules-folders\fP
+.
+.\"=============================================================================
+.Sh HISTORY
+The
+.Cm where
+command was added on January 25, 2020,
+.\" Commit: 4a3de9fdb1c46554c81fcbf50cf5c21e0a91f28a
+originally in support of
+.Xr jg-serve 1 Ap s
+.Fl -mount
+option.
+A
+.Fl -shell
+option was later added to the subcommand on April 23,
+designed to simplify storage of multiple results without repeated invocations of
+.Xr node 1 .
+.
+.\"=============================================================================
+.Sh AUTHORS
+.An -nosplit
+Copyright \(co 2026
+.An John Gardner Aq Mt gardnerjohng@gmail.com .
+Freely released under the
+.Lk http://opensource.org/licenses/ISC "ISC license" .
+.
+.\"=============================================================================
+.Sh BUGS
+There is no way of disambiguating between two modules whose names are reduced by
+.Fl -shell
+to the same variable identifiers;
+i.e,
+.QQ Sy json.parse
+and
+.QQ Sy json-parse
+both yield shell variables named
+.Va json_parse .
+.Pp
+The
+.Ev NODE_PATH
+environment variable is not respected when performing global lookups,
+though it probably should.

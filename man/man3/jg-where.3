@@ -1,0 +1,204 @@
+.Dd November 15, 2026
+.Dt JG-WHERE 3
+.Os
+.Sh NAME
+.Nm jg-where
+.Nd functions to locate installed NPM modules
+.ft R
+.if \n(.f=0 .nr is-mandoc 1s
+.
+.\"=============================================================================
+.Sh SYNOPSIS
+.Bd -literal
+.Ic import Bro
+.Bd -unfilled -offset 4n -compact
+.Sy findModule ,
+.Sy findNPMRoot ,
+.Sy printShellVariable ,
+.Ed
+.if !\n[is-mandoc]=1 .sp
+.Brc Ic from Qq Pa jg/bin/where.mjs ;
+.Ed
+.
+.\"=============================================================================
+.Sh DESCRIPTION
+.\" BEGIN: ./js-api.tmac {{{1
+.ds CR \fR
+.ds CB \fB
+.ds CI \fI
+.if !\n[is-mandoc]=1 \{\
+.	do if F CR .ds CR \f(CR
+.	do if F CB .ds CB \f(CB
+.	do if F CI .ds CI \f(CI
+.\}
+.ds =  \*(CR=\fP
+.ds {} \*(CB{}\fP
+.ds [] \*(CB[]\fP
+.ds .. ...
+.if '\*(.T'utf8' .ds .. \[u2026]
+.
+.\" Document a function
+.de FUNCTION
+.	END
+.	Pp
+.	nr js-func-def 1
+.	ds js-func-type function
+.	ie        '\\$1'-async*' .ds js-func-type async function*
+.	el \{ .ie '\\$1'-async'  .ds js-func-type async function
+.	el \{ .ie '\\$1'-*'      .ds js-func-type function*
+.	\}\}
+.	ie !'\\*[js-func-type]'function' \{\
+.		Tg \\$2
+.		Ft \\*[js-func-type]
+.		shift
+.	\}
+.	el \{\
+.		Tg \\$1
+.		Ft "function"
+.	\}
+.	rm js-func-type
+.	Fo \\$1
+.	shift
+.	Fa \\$@
+.	Fc
+.	Bd -filled -offset 6n -compact
+..
+.\" Manually end the current definition section
+.de END
+.	if \\n[js-func-rv]>0  .Ed
+.	if \\n[js-func-def]>1 .El
+.	if \\n[js-func-def]>0 .Ed
+.	if \\n[js-type-def]>0 .El
+.	rr js-func-def
+.	rr js-func-rv
+.	rr js-type-def
+..
+.\" Document a function's return value
+.de RV
+.	Pp
+.	Sy Return value :
+.	ie \\w'\\$2'>0 \{\
+.		Sm off
+.		Vt \\$1 Ns Eo < Vt \\$2 Ec >
+.		Sm on
+.	\}
+.	el .Vt \\$1
+.	Bd -filled -offset 4n -compact
+.	nr js-func-rv 1
+..
+.\" Begin a function's parameters list
+.de PARAMETERS
+.	if \\n[js-func-rv]>0 \{\
+.		Ed
+.		rr js-func-rv
+.	\}
+.	Pp
+.	Sy Parameters :
+.	Bl -tag -width 4n -offset 4n -compact
+.	nr js-func-def 2
+..
+.\" Document a function parameter
+.de PARAM
+.	ds js-param-types \&
+.	while '|'\\$2' \{\
+.		as js-param-types \\$1 | \"
+.		shift 2
+.	\}
+.	as js-param-types \\$1
+.	Sm off
+.	It Bro Vt \\*[js-param-types] Brc Xo
+.	Sm on
+.	ie ''\\$3' .Fa \\$2
+.	el \{\
+.		ie '\&'\\$3' .Op Fa \\$2
+.		el           .Op Fa "\\$2 \\*= \\*(CB\\$3\fP"
+.	\}
+.	Xc
+.	ad l
+..
+.\" Document a custom type definition used by JSDoc
+.de TYPE
+.	if !\\n[js-type-def] \{\
+.		Bl -tag -width 6n
+.		nr js-type-def 1
+.	\}
+.	ds js-type-name \f(CB\\$1\fP
+.	shift
+.	Sm off
+.	It Vt \\$* No \~ Fa \f(CB\\*[js-type-name]\fP
+.	Sm on
+.	rm js-type-name
+..
+.\" Wrapper around mdoc(7)'s subsection macro that closes an open display
+.de SS
+.	END
+.	Ss \\$@
+..
+.\" Typeset the given arguments, double-quoting them for terminal display
+.de QQ
+.	ie t .Ql \\$*
+.	el   .Dq \\$*
+..
+.\" Emphasise the arguments without resorting to underlining
+.de EM
+.	ie t .Em \\$*
+.	el   *\\$**
+..
+.\" Document-specific macros:
+.\" END: ./js-api.tmac }}}1
+.ds null  \f(CBnull\fP
+.
+The following functions are exported by
+.Pa bin/where.mjs ,
+located in
+.Nm jg Ap s
+installation directory.
+.
+.FUNCTION -async findModule "name" "relativeTo \*= \f(CBprocess.cwd()\fP"
+Resolve the path to an installed NPM module.
+.RV Promise ?String
+Returns \*[null] if the module isn't installed or can't be located,
+and the absolute path of the module's base directory otherwise.
+.PARAMETERS
+.PARAM String name
+Name of the installed NPM package to search for.
+.PARAM String relativeTo \f(CBprocess.cwd()\fP
+Directory from which local searches are conducted.
+Defaults to the current working directory.
+.
+.FUNCTION -async findNPMRoot \&
+Return the path for globally-installed NPM modules.
+Equivalent to calling
+.Xr npm-root 1
+with its
+.Fl g
+flag set.
+.RV Promise String
+.
+.FUNCTION printShellVariable "name" "value"
+Write a POSIX-shell variable assignment to
+.Xr stdout 4 .
+.RV void
+.PARAMETERS
+.PARAM string name
+A module name that will be lossily converted to a shell variable name.
+Non-alphanumeric characters are stripped,
+names that begin with a digit are prefixed with an underscore,
+and uppercase characters are converted to lowercase.
+.PARAM string value
+The value being assigned to the variable,
+which is wrapped in single-quotes.
+Embedded quotes are escaped as \f(CI\(aq\e\(aq\(aq\fP.
+.
+.END
+.\"=============================================================================
+.Sh SEE ALSO
+.Xr jg-where 1
+.
+.\"=============================================================================
+.Sh AUTHORS
+.An -nosplit
+Copyright \(co 2026
+.An John Gardner Aq Mt gardnerjohng@gmail.com .
+Freely released under the
+.Lk http://opensource.org/licenses/ISC "ISC license" .
