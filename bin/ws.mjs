@@ -27,10 +27,11 @@ const path = fileURLToPath(import.meta.url);
 	await Promise.resolve(); // TDZ hack
 	
 	const {options, argv} = getOpts(process.argv.slice(2), {
+		"-i, --ignore-title": "",
 		"-p, --port": "[number=\\d+]",
 	}, {noMixedOrder: true, noUndefined: true, terminator: "--"});
 	const port = +options.port || 1338;
-	const app = new App(argv[0]);
+	const app = new App(argv[0], options.ignoreTitle);
 	app.listen(port);
 	console.log(`[PID: ${process.pid}] WebSocket server listening on port ${port}`);
 	useGracefulQuit();
@@ -560,22 +561,51 @@ export class RPCSession extends Client{
  * @class
  */
 export class App extends Server{
+	#title = process.title || "";
+	#titleModified = false;
+	#titleIgnored = false;
 	
 	/**
 	 * Initialise a dev-server for a WebSocket app.
 	 *
 	 * @example new App("./draw-canvas.mjs").listen(1338);
 	 * @param {String} [file] - Path to app-file
+	 * @param {Boolean} [ignoreTitle=false] - Don't modify {@link process.title}
 	 * @constructor
 	 */
-	constructor(file){
+	constructor(file, ignoreTitle = false){
 		super();
 		this.timeStarted = new Date();
+		this.#titleIgnored = !!ignoreTitle;
 		if(file){
 			this.file = resolve(file);
 			this.source = readFileSync(file, "utf8");
 			this.on("listening", this.onListen.bind(this));
 		}
+	}
+	
+	
+	/**
+	 * Process name displayed in terminal window's title-bar.
+	 *
+	 * @property {String} title
+	 * @default process.title
+	 */
+	get title(){
+		return this.#title;
+	}
+	set title(to){
+		if((to = `${to || ""}`) === this.#title || !to) return;
+		const stream = process.stdout.isTTY
+			? process.stdout
+			: process.stderr.isTTY
+				? process.stderr
+				: null;
+		if(!this.#titleIgnored && !this.#titleModified)
+			process.on("exit", () => stream?.write("\x1B]0;\x07"));
+		this.#title = to;
+		this.#titleModified = true;
+		this.#titleIgnored || stream?.write(`\x1B]0;${this.#title}\x07\x1B[1K\r`);
 	}
 	
 	
