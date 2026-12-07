@@ -1,0 +1,202 @@
+.Dd November 20, 2026
+.Dt JG-WS 1
+.Os
+.Sh NAME
+.Nm jg-ws
+.Nd launch a WebSocket server
+.
+.\"=============================================================================
+.Sh SYNOPSIS
+.Nm
+.Op Fl i
+.Op Fl p Ar port
+.Op Ar app-file
+.
+.\"=============================================================================
+.Sh DESCRIPTION
+.ad l
+.ds WS \f(CBws://localhost:\f(CIport\fP/\fR
+.Nm
+starts a WebSocket-enabled HTTP server whose behaviour is defined by an
+.Ar app-file ,
+which listens for connections at \*(WS.
+.Pp
+If no
+.Ar app-file
+is specified,
+then a dummy WebSocket server is started,
+which silently accepts all incoming messages,
+but does not issue a response or display feedback.
+.
+.\"=============================================================================
+.Sh OPTIONS
+.Bl -tag -width 6n
+.It Fl i , Fl -ignore-title
+Don't modify the running process's title.
+By default, if
+.Ar app-file
+exports a member named
+.Sy title ,
+it will be stringified and assigned to
+.Sy process.title ,
+and an event listener installed to reset the title upon exiting the program.
+Note that this option has no bearing on the contents of the \f(CB<title/>\fP \
+element of the HTML document served to ordinary HTTP requests.
+.
+.It Fl p , Fl -port Ar number
+Port number to listen on.
+Defaults to
+.Li 1338 .
+.
+.It Ar app-file
+An ECMAScript module file which exports
+.Sy server
+and
+.Sy client
+objects that each define an
+.Sy init()
+method.
+An optional
+.Sy title
+may be exported that specifies the process's title
+.Pq unless Fl -ignore-title No is used .
+.
+.Pp
+.Sy server.init()
+is executed upon startup by
+.Pq and within the context of
+the process's
+.Vt App
+instance
+.Pq see Xr jg-ws 3 ,
+which listens for WebSocket connections at \*(WS.
+.Sy client.init()
+is executed from the webpage served to ordinary HTTP requests made to
+.Sy http://localhost:\& Ns Ar port Ns Sy / ,
+and is not mandatory if interaction with the server is handled elsewhere.
+Despite the apparent separation,
+the methods of both
+.Sy server
+and
+.Sy client
+may reference each other transparently
+.Pq albeit asynchronously
+as though both objects were running in the same context.
+Method calls are encoded using a bespoke binary format detailed in
+.Xr jg-pack 5 .
+An example of an
+.Ar app-file
+is provided below under
+.Sx EXAMPLES .
+.El
+.
+.\"=============================================================================
+.Sh FILES
+The following file paths are relative to
+.Nm jg Ap s
+installation directory.
+.
+.Bl -tag -width 4n
+.It Pa test/fixtures/ws-app.mjs
+A minimalist example of an
+.Ar app-file
+that simply echoes a greeting
+.Pq both server- and client-side .
+.
+.It Pa test/fixtures/ws-canvas.mjs
+A more elaborate example of an
+.Ar app-file
+that demonstrates how to generate an image file using HTML's <canvas> API.
+.El
+.
+.\"=============================================================================
+.Sh EXIT STATUS
+.Ex -std
+.
+.\"=============================================================================
+.Sh EXAMPLES
+The following
+.Ar app-file
+draws a blue circle using HTML <canvas>,
+then saves the image to a file named
+.Pa blue-circle.png
+in the current directory:
+.Bd -literal -offset 6n
+.ta 4m +4m +4m +4m
+// draw-circle.mjs
+export const title = "Self-contained app example";
+
+export const server = {
+	async saveImageFile(data, path){
+		const {writeFileSync} = await import("fs");
+		writeFileSync(path, Buffer.from(data), {encoding: null});
+		console.log("Drawing saved: " + path);
+		process.exit();
+	},
+};
+
+export const client = {
+	init(){
+		const canvas = document.createElement("canvas");
+		canvas.width = 100;
+		canvas.height = 100;
+		document.body.append(canvas);
+		const ctx = canvas.getContext("2d");
+		ctx.fillStyle = "blue";
+		ctx.ellipse(50, 50, 50, 50, 0, 0, 2 * Math.PI);
+		ctx.fill();
+		canvas.toBlob(async blob => {
+			const data = await blob.arrayBuffer();
+			await server.saveImageFile(data, "./blue-circle.png");
+			console.log("Image data sent");
+		}, "image/png");
+	},
+};
+.Ed
+.Pp
+Automating the process is possible by conjunctive use of
+.Xr jg-browse 1
+after backgrounding the initial
+.Sq Nm jg Cm ws
+process:
+.Bd -literal -offset 6n
+$ jg ws ./draw-circle.mjs &
+$ jg browse -f http://localhost:1338/
+.Ed
+.
+.\"=============================================================================
+.Sh SEE ALSO
+.Xr jg-browse 1 ,
+.Xr jg-serve 1 ,
+.Xr websocat 1 ,
+.Xr jg-ws 3 ,
+.Xr jg-pack 5
+.Rs
+.%T The WebSocket Protocol
+.%A I. Fette
+.%A A. Melnikov
+.%D December 2011
+.%O RFC 6455
+.%U https://www.rfc-editor.org/rfc/rfc6455.txt
+.Re
+.Pp
+MDN's documentation for the WebSockets API:
+.Lk \f(CIhttps://developer.mozilla.org/en-US/docs/Web/API/WebSocket/WebSocket\fP
+.
+.\"=============================================================================
+.Sh AUTHORS
+.An -nosplit
+Copyright \(co 2020\(en2026
+.An John Gardner Aq Mt gardnerjohng@gmail.com .
+Freely released under the
+.Lk http://opensource.org/licenses/ISC "ISC license" .
+.
+.\"=============================================================================
+.Sh BUGS
+The WebSocket URL path should be configurable by the user;
+i.e, it should be possible to listen for incoming connections at \
+\*(WS\f(CBscripts/app.mjs\fP,
+or some other more specific location.
+.Pp
+Support for \f(CBwss://\fP URLs has neither been tested or considered.
+It's gauchely assumed that no user will need a secure connection to localhost.

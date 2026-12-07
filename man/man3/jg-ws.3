@@ -1,0 +1,701 @@
+.Dd December 8, 2026
+.Dt JG-WS 3
+.Os
+.Sh NAME
+.Nm jg-ws
+.Nd classes and functions for running WebSocket servers
+.ft R
+.if \n(.f=0 .nr is-mandoc 1s
+.
+.\"=============================================================================
+.Sh SYNOPSIS
+.Bd -literal
+.Ic import Bro
+.Bd -unfilled -offset 4n -compact
+.Sy App ,
+.Sy Channel ,
+.Sy Client ,
+.Sy Server ,
+.Sy RPCSession ,
+.Sy decode ,
+.Sy encode ,
+.Sy pack ,
+.Sy packValue ,
+.Sy unpack ,
+.Sy unpackValue ,
+.Sy proxify ,
+.Sy sockify ,
+.Sy isHandshake ,
+.Sy replaceMethods ,
+.Sy useGracefulQuit ,
+.Ed
+.if !\n[is-mandoc]=1 .sp
+.Brc Ic from Qq Pa jg/bin/ws.mjs ;
+.Ed
+.
+.\"=============================================================================
+.Sh DESCRIPTION
+.\" BEGIN: ./js-api.tmac {{{1
+.ds CR \fR
+.ds CB \fB
+.ds CI \fI
+.if !\n[is-mandoc]=1 \{\
+.	do if F CR .ds CR \f(CR
+.	do if F CB .ds CB \f(CB
+.	do if F CI .ds CI \f(CI
+.\}
+.ds =  \*(CR=\fP
+.ds {} \*(CB{}\fP
+.ds [] \*(CB[]\fP
+.ds .. ...
+.if '\*(.T'utf8' .ds .. \[u2026]
+.ds true      \f(CBtrue\fP
+.ds false     \f(CBfalse\fP
+.ds null      \f(CBnull\fP
+.ds undefined \f(CBundefined\fP
+.ds inf       \f(CBInfinity\fP
+.ds -inf      \f(CB-Infinity\fP
+.ds nan       \f(CBNaN\fP
+.
+.\" Document a function
+.de FUNCTION
+.	END
+.	Pp
+.	nr js-func-def 1
+.	ie !d js-func-type \{\
+.		ds js-func-type function
+.		ie        '\\$1'-async*' .ds js-func-type async function*
+.		el \{ .ie '\\$1'-async'  .ds js-func-type async function
+.		el \{ .ie '\\$1'-*'      .ds js-func-type function*
+.		\}\}
+.		ie !'\\*[js-func-type]'function' \{\
+.			Tg \\$2
+.			Ft \\*[js-func-type]
+.			shift
+.		\}
+.		el \{\
+.			Tg \\$1
+.			Ft "function"
+.		\}
+.	\}
+.	el \{ .if '\\*[js-func-type]'method' \{\
+.		ie        '\\$1'-async*' .ds js-func-type async *
+.		el \{ .ie '\\$1'-async'  .ds js-func-type async
+.		el \{ .ie '\\$1'-*'      .ds js-func-type *
+.		el                       .rm js-func-type
+.		\}\}
+.		ie d js-func-type \{\
+.			Tg \\$2
+.			Ft \\*[js-func-type]
+.			shift
+.		\}
+.		el .Tg \\$1
+.	\}\}
+.	rm js-func-type
+.	Fo \\$1
+.	shift
+.	if \\n(.$>0 .Fa \\$@
+.	Fc
+.	Bd -filled -offset indent -compact
+..
+.\" Manually end the current definition section
+.de END
+.	if \\n[js-func-rv]>0  .Ed \" Begin (possibly empty) description of return value
+.	if \\n[js-func-def]>1 .El \" End function parameters
+.	if \\n[js-type-def]>1 .El \" End custom JSDoc type definition's properties list
+.	if \\n[js-type-def]>0 .El \" End custom JSDoc type declaration
+.	if \\n[js-func-def]>0 \{\
+.		\" End function section
+.		nr js-func-def
+.		rm js-func-type
+.		Ed
+.	\}
+.	rr js-func-def
+.	rr js-func-rv
+.	rr js-type-def
+..
+.\" Document a class
+.de CLASS
+.	if \\n[js-class-def]=1 .Ed
+.	Pp
+.	Ft class
+.	ie \\n(.$>1 .Fn \\$1 Ic extends Ft \\$2
+.	el          .Fn \\$1
+.	nr js-class-def 1
+.	Bd -filled -offset indent -compact
+..
+.\" Document a method within a class section
+.de METHOD
+.	END
+.	ds js-func-type method
+.	nr js-func-def 0
+.	FUNCTION \\$@
+..
+.\" Indicate that a function fires the named event-type
+.de EVENT
+.	Pp
+.	Sy Emits :
+.	Ev \\$1
+..
+.\" Illustrate class or function's usage by example
+.de EXAMPLE \" $1 - Optional caption giving context to example
+.	Pp
+.	Sy Example :
+.	if \\n(.$>0 .No \\$@
+.	Bd -literal -offset 4n -compact
+.	nr js-in-example 1
+..
+.\" Document a function's return value
+.de RV
+.	if \\n[js-in-example]=1 \{\
+.		Ed
+.		rr js-in-example
+.	\}
+.	Pp
+.	Sy Return value :
+.	ie '{\&}'\\$1\&\\$\\n(.$' \{\
+.		shift
+.		Bro
+.		while \\n(.$>1 \{\
+.			Vt \\$1 :
+.			ie \\n(.$<=3 .Fa \\$2
+.			el           .Fa \\$2 ,
+.			shift 2
+.		\}
+.		Brc
+.	\}
+.	el \{\
+.		ie \\w'\\$2'>0 \{\
+.			Sm off
+.			Vt \\$1 Ns Eo < Vt \\$2 Ec >
+.			Sm on
+.		\}
+.		el .Vt \\$1
+.	\}
+.	Bd -filled -offset 4n -compact
+.	nr js-func-rv 1
+..
+.\" Begin a function's parameters list
+.de PARAMETERS
+.	if \\n[js-in-example]=1 \{\
+.		Ed
+.		rr js-in-example
+.	\}
+.	if \\n[js-func-rv]>0 \{\
+.		Ed
+.		rr js-func-rv
+.	\}
+.	Pp
+.	Sy Parameters :
+.	Bl -tag -width 4n -offset 4n -compact
+.	nr js-func-def 2
+..
+.\" Document a function parameter
+.de PARAM
+.	ds js-param-types \&
+.	while '|'\\$2' \{\
+.		as js-param-types \\$1 | \"
+.		shift 2
+.	\}
+.	as js-param-types \\$1
+.	Sm off
+.	It Bro Vt \\*[js-param-types] Brc Xo
+.	Sm on
+.	ie ''\\$3' .Fa \\$2
+.	el \{\
+.		ie '\&'\\$3' .Op Fa \\$2
+.		el           .Op Fa "\\$2 \\*= \\*(CB\\$3\fP"
+.	\}
+.	Xc
+.	ad l
+..
+.\" Set register $2 to 1 or 2 if string $1 is an HTTP or HTTPS URL, respectively
+.de URL?
+.	ds js-is-url-http  \\$1
+.	ds js-is-url-https \\$1
+.	substring js-is-url-http  0 6
+.	substring js-is-url-https 0 7
+.	nr \\$2 0
+.	if '\\*[js-is-url-http]'http://'   .nr \\$2 1
+.	if '\\*[js-is-url-https]'https://' .nr \\$2 2
+.	rm js-is-url-http
+.	rm js-is-url-https
+..
+.if \n[is-mandoc]=1 \{\
+.\" HACK: For mandoc(1), assume any overly-long argument isn't a type but a URL.
+.\"       Stupid assumption for a program with stupidly limited roff(7) support.
+.de URL?
+.	nr \\$2 0
+.	if \\w'\\*(CR\\$1\fP'>=\\w'\\*(CRhttps://nodejs.org/a\fP' .nr \\$2 2
+..
+.\}
+.\" Document a custom type definition used by JSDoc
+.de TYPE
+.	if !\\n[js-type-def] \{\
+.		Bl -tag -width 6n
+.		nr js-type-def 1
+.	\}
+.	ds js-type-name \f(CB\\$1\fP
+.	shift
+.	URL? \\$1 js-have-link
+.	if \\n[js-have-link]>0 \{\
+.		if t .ds js-type-name Lk "\\$1" \\*[js-type-name]
+.		shift
+.	\}
+.	rr js-have-link
+.	Sm off
+.	It Vt \\$* No \~ Fa \\*[js-type-name]
+.	Sm on
+.	rm js-type-name
+..
+.\" Begin a type definition's properties list
+.de PROPERTIES
+.	Pp
+.	Sy Properties :
+.	ie \\n(.l>=100n .nr TagWidth 15
+.	el              .nr TagWidth 6
+.	Bl -tag -width \\n[TagWidth]n -offset 4n -compact
+.	nr js-type-def \\n[js-type-def]+1
+..
+.\" Document a property of the containing type definition
+.de PROP \" <type> <name> [default-value]
+.	It Vt \\$1 Fa \f(CB\\$2\fP
+.	if \\n(.$>2 .Sy \\$3
+..
+.\" Wrapper around mdoc(7)'s subsection macro that closes an open display
+.de SS
+.	END
+.	Ss \\$@
+..
+.\" Typeset the given arguments, double-quoting them for terminal display
+.de QQ
+.	ie t .Ql \\$*
+.	el   .Dq \\$*
+..
+.\" Emphasise the arguments without resorting to underlining
+.de EM
+.	ie t .Em \\$*
+.	el   *\\$**
+..
+.\" Document-specific macros:
+.\" END: ./js-api.tmac }}}1
+.
+The following classes and functions are exported by
+.Pa bin/ws.mjs ,
+located in
+.Nm jg Ap s
+installation directory.
+.
+.\"-----------------------------------------------------------------------------
+.SS Internal utility functions
+.FUNCTION proxify "obj" "context"
+Bind an object's methods to a
+.Vt Proxy
+to quicken access to
+.Vt App
+and
+.Vt WebSocket
+instance methods
+.Pq without extending the object itself .
+.RV void
+.PARAMETERS
+.PARAM Object obj
+.PARAM WebSocket | Server context
+.
+.FUNCTION replaceMethods "obj" "cb"
+Monkey-patch the configurable methods of an object.
+.RV Object
+Reference to the subject.
+.PARAMETERS
+.PARAM Object obj
+.PARAM MethodReplacer cb
+.
+.FUNCTION sockify "obj" "sender"
+Replace an endpoint's methods with ones to turn function-calls into WS messages.
+.RV void
+.PARAMETERS
+.PARAM Object obj
+.PARAM WebSocket | Server sender
+.
+.FUNCTION -async useGracefulQuit "fn \*= \*[null]"
+Hide the
+.Li ^C
+echoed to the terminal when terminating the process,
+set the terminal to raw mode,
+and install dummy handlers for
+.Dv SIGTTIN
+and
+.Dv SIGTTOU
+signals so
+.Sq Nm jg Cm ws
+may be executed as a background process.
+Raw mode is unset before quitting the program.
+.RV void
+.PARAMETERS
+.PARAM Function fn \*[null]
+Callback to execute immediately terminating the process in response to a
+.Dv SIGINT
+or
+.Dv SIGTERM
+signal.
+.
+.\"-----------------------------------------------------------------------------
+.SS WebSocket frame encoding
+Functions relating to WebSocket connections as detailed in RFC 6455.
+.FUNCTION encode "data" "maxSize \*= \*[inf]"
+Encode a message as a sequence of data frames.
+.RV WSFrame[]
+.PARAMETERS
+.PARAM FrameData data
+.PARAM Number maxSize \*[inf]
+.
+.FUNCTION decode "data"
+Decode a byte-stream as a sequence of WebSocket frames.
+.RV { frames WSFrame[] trailer Number[] }
+.PARAMETERS
+.PARAM Number[] data
+.
+.FUNCTION isHandshake "request"
+Determine if an incoming request is attempting a WebSocket handshake.
+.RV Boolean
+.PARAMETERS
+.PARAM IncomingMessage request
+.
+.\"-----------------------------------------------------------------------------
+.SS Binary transfer format
+The following functions pertain to the format described by
+.Xr jg-pack 5 .
+.
+.FUNCTION pack "\*(..args"
+Convert a list of values to a compact binary representation.
+.RV Uint8Array
+.PARAMETERS
+.PARAM * \*(..args
+A variable list of values to encode.
+.
+.FUNCTION packValue "input"
+Convert a single value to a binary representation.
+.RV Number[]
+.PARAMETERS
+.PARAM * input
+.
+.FUNCTION unpack "bytes"
+Decode a packed list of encoded arguments.
+.RV Array
+.PARAMETERS
+.PARAM Number[] | Uint8Array bytes
+.
+.FUNCTION unpackValue "bytes"
+Decode the binary representation of a single value.
+.RV Array BigInt
+.PARAMETERS
+.PARAM Uint8Array bytes
+A value encoded in
+.Xr jg-pack 5
+format.
+.END
+.
+.\"-----------------------------------------------------------------------------
+.SS Classes
+.CLASS Channel EventEmitter
+Handler for a single WebSocket connection.
+.METHOD constructor
+Create a new WebSocket connection.
+.PARAMETERS
+.PARAM net.Socket socket
+.
+.METHOD -async close "code \*= \f(CB1000\fP" "reason \*= \(dq\(dq"
+Terminate the connection.
+.RV Promise void
+.PARAMETERS
+.PARAM Number code 1000
+.PARAM String reason \(dq\(dq
+.
+.METHOD readBytes "data"
+Handle raw bytes sent from the client.
+.RV void
+.PARAMETERS
+.PARAM Buffer data
+.
+.METHOD readFrame "frame"
+Process a decoded WebSocket frame.
+.RV void
+.PARAMETERS
+.PARAM WSFrame frame
+.
+.METHOD send "data" "raw \*= \*[false]"
+Send arbitrary data to the client.
+.RV void
+.PARAMETERS
+.PARAM FrameData | WSFrame[] data
+Message to transmit.
+.PARAM Boolean raw \*[false]
+Treat input as pre-encoded frames.
+.
+.METHOD -async sendNext
+Send the next pending data-frame.
+.RV Promise void
+.
+.METHOD ping
+Send a
+.QQ ping
+frame to the client.
+.RV void
+.
+.METHOD pong
+Send a
+.QQ pong
+frame to the client.
+.RV void
+.END
+.
+.\"-----------------------------------------------------------------------------
+.CLASS Server HTTP.Server
+A WebSocket-only webserver.
+.METHOD constructor
+Initialise a new WebSocket server.
+.
+.METHOD \f(CR[\fP\f(CBSymbol.iterator\fP\f(CR]\fP
+Iterate through all open channels.
+.RV MapIterator
+.
+.METHOD -async close "code \*= \f(CB1001\fP" "reason = \(dq\(dq"
+Close all open channels,
+then shutdown the server.
+.RV Promise void
+.PARAMETERS
+.PARAM Number code \f(CB1001\fP
+.PARAM String reason \(dq\(dq
+.
+.METHOD -async handleRequest "request" "response"
+Respond to an incoming request.
+.RV Promise void
+.PARAMETERS
+.PARAM HTTP.IncomingMessage request
+.PARAM HTTP.ServerResponse response
+.
+.METHOD isConnected
+Determine if a client has a WebSocket connection open.
+.RV Boolean
+.PARAMETERS
+.PARAM HTTP.IncomingMessage | net.Socket client
+.
+.METHOD send "data"
+Broadcast a message to all open channels.
+.RV void
+.PARAMETERS
+.PARAM FrameData data
+.
+.METHOD upgrade "\f(CR{\fPsocket\f(CR}\fP"
+Establish a WebSocket connection with a client.
+.EVENT ws:open
+.RV Channel
+.PARAMETERS
+.PARAM HTTP.IncomingMessage request
+.END
+.
+.\"-----------------------------------------------------------------------------
+.CLASS Client EventEmitter
+Headless client connection to a WebSocket server.
+.METHOD constructor "url"
+Begin a connection with a WebSocket server.
+.EXAMPLE
+new Client("ws://localhost:1338");
+.PARAMETERS
+.PARAM String | URL url
+.END
+.
+.METHOD -async close "code \*= \f(CB1006\fP" "reason = \(dq\(dq"
+End the WebSocket session.
+.RV Promise void
+.PARAMETERS
+.PARAM Number code \f(CB1006\fP
+.PARAM String reason \(dq\(dq
+.
+.METHOD send "\*(..args"
+Send arbitrary data to the server.
+.RV void
+.PARAMETERS
+.PARAM FrameData | WSFrame[] data
+Message to transmit.
+.PARAM Boolean raw \*[false]
+Treat input as pre-encoded frames.
+.
+.METHOD sendHandshake "url"
+Send the HTTP handshake request to the server.
+.RV void
+.PARAMETERS
+.PARAM String | URL url
+.
+.METHOD confirmHandshake "response"
+Validate the server's handshake response.
+.RV Boolean
+.PARAMETERS
+.PARAM HTTP.IncomingMessage response
+.
+.METHOD onResponse "response"
+Handle a server's response to a handshake request.
+.RV void
+.PARAMETERS
+.PARAM HTTP.IncomingMessage response
+.
+.METHOD onUpgrade "response" "socket" "head"
+Construct the actual
+.Ft Channel
+instance that does the talking.
+.EVENT ws:open
+.RV void
+.PARAMETERS
+.PARAM HTTP.IncomingMessage response
+.PARAM net.Socket socket
+.PARAM Buffer head
+.END
+.
+.\"-----------------------------------------------------------------------------
+.CLASS RPCSession Client
+A WebSocket client utilising the
+.Lk https://www.jsonrpc.org/specification "JSON-RPC protocol" .
+.METHOD -async waitFor "notification"
+Wait for a server notification with the given ID.
+.EXAMPLE
+await rpc.waitFor("Page.loadEventFired");
+.RV Promise Object
+.PARAMETERS
+.PARAM String notification
+Event ID to wait for.
+.
+.METHOD -async sendCmd "method" "params"
+Send an RPC request to the server.
+.EXAMPLE "Using the Chrome DevTools protocol":
+\&await rpc.sendCmd("Target.getTargets") => {
+\&    targetInfos: [{
+\&        attached: true,
+\&        targetId: "55990DFFD4E6E68EA85BA0332CE6D55D",
+\&        title:    "about:blank",
+\&        url:      "about:blank",
+\&        type:     "page",
+\&    }],
+\&};
+.RV Promise Object
+.PARAMETERS
+.PARAM String method
+Name of RPC method to execute.
+.PARAM ?Object | Array params \*([]
+.END
+.
+.\"-----------------------------------------------------------------------------
+.CLASS App Server
+Helper class to facilitate running single-file WebSocket apps.
+.METHOD constructor "file" "ignoreTitle \*= \*[false]"
+Initialise a dev-server for a WebSocket app.
+.EXAMPLE
+new App("./draw-canvas.mjs").listen(1338);
+.PARAMETERS
+.PARAM String file
+Path to app-file.
+.PARAM Boolean ignoreTitle \*[false]
+Don't modify
+.Lk "https://nodejs.org/api/process.html#processtitle" \f(CBprocess.title\fP .
+.
+.METHOD onListen
+Handler fired when the server begins listening for connections.
+.RV void
+.
+.METHOD -async handleRequest "request" "response"
+Provide an HTTP entry-point into the WebSocket app.
+.RV Promise void
+.PARAMETERS
+.PARAM HTTP.IncomingMessage request
+.PARAM HTTP.ServerResponse response
+.
+.METHOD sendApp "request" "response"
+Serve the app-file defining both the client and server's behaviours.
+.RV void
+.PARAMETERS
+.PARAM HTTP.IncomingMessage request
+.PARAM HTTP.ServerResponse response
+.
+.METHOD sendIndex "request" "response"
+Serve the
+.Pa index.html
+file needed as an entry-point into the app.
+.RV void
+.PARAMETERS
+.PARAM HTTP.IncomingMessage request
+.PARAM HTTP.ServerResponse response
+.
+.METHOD sendUtils "request" "response"
+Send file containing functions shared by both client and server.
+.RV void
+.PARAMETERS
+.PARAM HTTP.IncomingMessage request
+.PARAM HTTP.ServerResponse response
+.END
+..
+.\"=============================================================================
+.Sh Type definitions
+.TYPE Bytes Number[] | Uint8Array | Uint8ClampedArray
+A list of integers that represent individual bytes.
+.
+.TYPE FrameData String | Uint8Array | Buffer
+Content to encode for a data frame.
+.
+.TYPE MaskSource Number | Function():Number
+A masking key for encrypting payload data,
+or a function that returns such.
+.
+.TYPE WSFrame Object
+Deserialised WebSocket frame returned by
+.Sy wsDecodeFrame()
+.Pq defined in Lk https://github.com/Alhadis/Utils Alhadis/Utils .
+.PROPERTIES
+.PROP Boolean isFinal
+Whether the frame is the last fragment in a message.
+.PROP Boolean isRSV1
+Unused; reserved for extensions.
+.PROP Boolean isRSV2
+Unused; reserved for extensions.
+.PROP Boolean isRSV3
+Unused; reserved for extensions.
+.PROP BigInt length
+Reported payload length.
+.PROP ?Number mask
+Masking-key, expressed as a 32-bit integer.
+.PROP Number opcode
+Opcode value.
+.PROP String opname
+Opcode's human-readable name.
+.PROP Bytes payload
+Payload data, expressed in bytes.
+.PROP Bytes trailer
+Excess bytes found after payload.
+.
+.SS Externally-defined types
+The following types are referenced by
+.Xr jg-ws 1 ,
+but are defined by Node.js's runtime:
+.
+.TYPE Buffer "https://nodejs.org/api/buffer.html#class-buffer" Uint8Array
+Heavily-extended subclass of JavaScript's built-in
+.Vt Uint8Array .
+.
+.TYPE HTTP.Server "https://nodejs.org/api/http.html#class-httpserver" net.Server
+.TYPE net.Server  "https://nodejs.org/api/net.html#class-netserver" EventEmitter
+TCP and IPC server classes.
+.
+.TYPE net.Socket "https://nodejs.org/api/net.html#class-netsocket" stream.Duplex
+Node.js's abstraction of a TCP socket or streaming IPC endpoint.
+.
+.END
+.\"=============================================================================
+.Sh SEE ALSO
+.Xr jg-ws 1 ,
+.Xr jg-pack 5
+.
+.\"=============================================================================
+.Sh AUTHORS
+.An -nosplit
+Copyright \(co 2020\(en2026
+.An John Gardner Aq Mt gardnerjohng@gmail.com .
+Freely released under the
+.Lk http://opensource.org/licenses/ISC "ISC license" .

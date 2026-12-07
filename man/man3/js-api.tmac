@@ -1,3 +1,4 @@
+.\" BEGIN: ./js-api.tmac {{{1
 .ds CR \fR
 .ds CB \fB
 .ds CI \fI
@@ -11,58 +12,138 @@
 .ds [] \*(CB[]\fP
 .ds .. ...
 .if '\*(.T'utf8' .ds .. \[u2026]
+.ds true      \f(CBtrue\fP
+.ds false     \f(CBfalse\fP
+.ds null      \f(CBnull\fP
+.ds undefined \f(CBundefined\fP
+.ds inf       \f(CBInfinity\fP
+.ds -inf      \f(CB-Infinity\fP
+.ds nan       \f(CBNaN\fP
 .
 .\" Document a function
 .de FUNCTION
 .	END
 .	Pp
 .	nr js-func-def 1
-.	ds js-func-type function
-.	ie        '\\$1'-async*' .ds js-func-type async function*
-.	el \{ .ie '\\$1'-async'  .ds js-func-type async function
-.	el \{ .ie '\\$1'-*'      .ds js-func-type function*
+.	ie !d js-func-type \{\
+.		ds js-func-type function
+.		ie        '\\$1'-async*' .ds js-func-type async function*
+.		el \{ .ie '\\$1'-async'  .ds js-func-type async function
+.		el \{ .ie '\\$1'-*'      .ds js-func-type function*
+.		\}\}
+.		ie !'\\*[js-func-type]'function' \{\
+.			Tg \\$2
+.			Ft \\*[js-func-type]
+.			shift
+.		\}
+.		el \{\
+.			Tg \\$1
+.			Ft "function"
+.		\}
+.	\}
+.	el \{ .if '\\*[js-func-type]'method' \{\
+.		ie        '\\$1'-async*' .ds js-func-type async *
+.		el \{ .ie '\\$1'-async'  .ds js-func-type async
+.		el \{ .ie '\\$1'-*'      .ds js-func-type *
+.		el                       .rm js-func-type
+.		\}\}
+.		ie d js-func-type \{\
+.			Tg \\$2
+.			Ft \\*[js-func-type]
+.			shift
+.		\}
+.		el .Tg \\$1
 .	\}\}
-.	ie !'\\*[js-func-type]'function' \{\
-.		Tg \\$2
-.		Ft \\*[js-func-type]
-.		shift
-.	\}
-.	el \{\
-.		Tg \\$1
-.		Ft "function"
-.	\}
 .	rm js-func-type
 .	Fo \\$1
 .	shift
-.	Fa \\$@
+.	if \\n(.$>0 .Fa \\$@
 .	Fc
-.	Bd -filled -offset 6n -compact
+.	Bd -filled -offset indent -compact
 ..
 .\" Manually end the current definition section
 .de END
-.	if \\n[js-func-rv]>0  .Ed
-.	if \\n[js-func-def]>1 .El
-.	if \\n[js-func-def]>0 .Ed
-.	if \\n[js-type-def]>0 .El
+.	if \\n[js-func-rv]>0  .Ed \" Begin (possibly empty) description of return value
+.	if \\n[js-func-def]>1 .El \" End function parameters
+.	if \\n[js-type-def]>1 .El \" End custom JSDoc type definition's properties list
+.	if \\n[js-type-def]>0 .El \" End custom JSDoc type declaration
+.	if \\n[js-func-def]>0 \{\
+.		\" End function section
+.		nr js-func-def
+.		rm js-func-type
+.		Ed
+.	\}
 .	rr js-func-def
 .	rr js-func-rv
 .	rr js-type-def
 ..
+.\" Document a class
+.de CLASS
+.	if \\n[js-class-def]=1 .Ed
+.	Pp
+.	Ft class
+.	ie \\n(.$>1 .Fn \\$1 Ic extends Ft \\$2
+.	el          .Fn \\$1
+.	nr js-class-def 1
+.	Bd -filled -offset indent -compact
+..
+.\" Document a method within a class section
+.de METHOD
+.	END
+.	ds js-func-type method
+.	nr js-func-def 0
+.	FUNCTION \\$@
+..
+.\" Indicate that a function fires the named event-type
+.de EVENT
+.	Pp
+.	Sy Emits :
+.	Ev \\$1
+..
+.\" Illustrate class or function's usage by example
+.de EXAMPLE \" $1 - Optional caption giving context to example
+.	Pp
+.	Sy Example :
+.	if \\n(.$>0 .No \\$@
+.	Bd -literal -offset 4n -compact
+.	nr js-in-example 1
+..
 .\" Document a function's return value
 .de RV
+.	if \\n[js-in-example]=1 \{\
+.		Ed
+.		rr js-in-example
+.	\}
 .	Pp
 .	Sy Return value :
-.	ie \\w'\\$2'>0 \{\
-.		Sm off
-.		Vt \\$1 Ns Eo < Vt \\$2 Ec >
-.		Sm on
+.	ie '{\&}'\\$1\&\\$\\n(.$' \{\
+.		shift
+.		Bro
+.		while \\n(.$>1 \{\
+.			Vt \\$1 :
+.			ie \\n(.$<=3 .Fa \\$2
+.			el           .Fa \\$2 ,
+.			shift 2
+.		\}
+.		Brc
 .	\}
-.	el .Vt \\$1
+.	el \{\
+.		ie \\w'\\$2'>0 \{\
+.			Sm off
+.			Vt \\$1 Ns Eo < Vt \\$2 Ec >
+.			Sm on
+.		\}
+.		el .Vt \\$1
+.	\}
 .	Bd -filled -offset 4n -compact
 .	nr js-func-rv 1
 ..
 .\" Begin a function's parameters list
 .de PARAMETERS
+.	if \\n[js-in-example]=1 \{\
+.		Ed
+.		rr js-in-example
+.	\}
 .	if \\n[js-func-rv]>0 \{\
 .		Ed
 .		rr js-func-rv
@@ -91,6 +172,26 @@
 .	Xc
 .	ad l
 ..
+.\" Set register $2 to 1 or 2 if string $1 is an HTTP or HTTPS URL, respectively
+.de URL?
+.	ds js-is-url-http  \\$1
+.	ds js-is-url-https \\$1
+.	substring js-is-url-http  0 6
+.	substring js-is-url-https 0 7
+.	nr \\$2 0
+.	if '\\*[js-is-url-http]'http://'   .nr \\$2 1
+.	if '\\*[js-is-url-https]'https://' .nr \\$2 2
+.	rm js-is-url-http
+.	rm js-is-url-https
+..
+.if \n[is-mandoc]=1 \{\
+.\" HACK: For mandoc(1), assume any overly-long argument isn't a type but a URL.
+.\"       Stupid assumption for a program with stupidly limited roff(7) support.
+.de URL?
+.	nr \\$2 0
+.	if \\w'\\*(CR\\$1\fP'>=\\w'\\*(CRhttps://nodejs.org/a\fP' .nr \\$2 2
+..
+.\}
 .\" Document a custom type definition used by JSDoc
 .de TYPE
 .	if !\\n[js-type-def] \{\
@@ -99,10 +200,30 @@
 .	\}
 .	ds js-type-name \f(CB\\$1\fP
 .	shift
+.	URL? \\$1 js-have-link
+.	if \\n[js-have-link]>0 \{\
+.		if t .ds js-type-name Lk "\\$1" \\*[js-type-name]
+.		shift
+.	\}
+.	rr js-have-link
 .	Sm off
-.	It Vt \\$* No \~ Fa \f(CB\\*[js-type-name]\fP
+.	It Vt \\$* No \~ Fa \\*[js-type-name]
 .	Sm on
 .	rm js-type-name
+..
+.\" Begin a type definition's properties list
+.de PROPERTIES
+.	Pp
+.	Sy Properties :
+.	ie \\n(.l>=100n .nr TagWidth 15
+.	el              .nr TagWidth 6
+.	Bl -tag -width \\n[TagWidth]n -offset 4n -compact
+.	nr js-type-def \\n[js-type-def]+1
+..
+.\" Document a property of the containing type definition
+.de PROP \" <type> <name> [default-value]
+.	It Vt \\$1 Fa \f(CB\\$2\fP
+.	if \\n(.$>2 .Sy \\$3
 ..
 .\" Wrapper around mdoc(7)'s subsection macro that closes an open display
 .de SS
@@ -120,3 +241,4 @@
 .	el   *\\$**
 ..
 .\" Document-specific macros:
+.\" END: ./js-api.tmac }}}1
