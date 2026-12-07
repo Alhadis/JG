@@ -49,6 +49,10 @@
 .ds [] \*(CB[]\fP
 .ds .. ...
 .if '\*(.T'utf8' .ds .. \[u2026]
+.ds true      \f(CBtrue\fP
+.ds false     \f(CBfalse\fP
+.ds null      \f(CBnull\fP
+.ds undefined \f(CBundefined\fP
 .
 .\" Document a function
 .de FUNCTION
@@ -72,7 +76,7 @@
 .	rm js-func-type
 .	Fo \\$1
 .	shift
-.	Fa \\$@
+.	if \\n(.$>0 .Fa \\$@
 .	Fc
 .	Bd -filled -offset 6n -compact
 ..
@@ -159,9 +163,6 @@
 ..
 .\" Document-specific macros:
 .\" END: ./js-api.tmac }}}1
-.ds true  \f(CBtrue\fP
-.ds false \f(CBfalse\fP
-.ds null  \f(CBnull\fP
 .
 The following functions are exported by
 .Pa bin/browse.mjs ,

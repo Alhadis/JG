@@ -36,6 +36,10 @@
 .ds [] \*(CB[]\fP
 .ds .. ...
 .if '\*(.T'utf8' .ds .. \[u2026]
+.ds true      \f(CBtrue\fP
+.ds false     \f(CBfalse\fP
+.ds null      \f(CBnull\fP
+.ds undefined \f(CBundefined\fP
 .
 .\" Document a function
 .de FUNCTION
@@ -146,7 +150,6 @@
 ..
 .\" Document-specific macros:
 .\" END: ./js-api.tmac }}}1
-.ds null  \f(CBnull\fP
 .
 The following functions are exported by
 .Pa bin/where.mjs ,
