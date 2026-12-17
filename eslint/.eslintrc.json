@@ -11,7 +11,7 @@
 		"ecmaVersion": "latest",
 		"sourceType": "module"
 	},
-	"plugins": ["import", "regexp"],
+	"plugins": ["import", "regexp", "promise"],
 	"settings": {
 		"import/core-modules": ["atom", "electron"],
 		"import/extensions":   [".js", ".mjs"]
@@ -236,6 +236,40 @@
 		"prefer-regex-literals": "error",
 		"prefer-rest-params": "error",
 		"prefer-spread": "error",
+		"promise/always-return": [
+			"error",
+			{
+				"ignoreLastCallback": true,
+				"ignoreAssignmentVariable": [
+					"globalThis",
+					"window",
+					"document",
+					"navigator"
+				]
+			}
+		],
+		"promise/avoid-new": 0,
+		"promise/catch-or-return": ["error", {"allowFinally": true}],
+		"promise/no-callback-in-promise": "error",
+		"promise/no-multiple-resolved": "error",
+		"promise/no-native": 0,
+		"promise/no-nesting": "error",
+		"promise/no-new-statics": "error",
+		"promise/no-promise-in-callback": ["error", {"exemptDeclarations": true}],
+		"promise/no-return-in-finally": "error",
+		"promise/no-return-wrap": ["error", {"allowReject": true}],
+		"promise/param-names": [
+			"error",
+			{
+				"resolvePattern": "^(resolve|done|ok(?:ay)?|x|\\$)$",
+				"rejectPattern":  "^(reject|fail|err(?:or)?|e)$"
+			}
+		],
+		"promise/prefer-await-to-callbacks": 0,
+		"promise/prefer-await-to-then": ["error", {"strict": false}],
+		"promise/prefer-catch": "error",
+		"promise/spec-only": "error",
+		"promise/valid-params": "error",
 		"quotes": [
 			"error",
 			"double",
